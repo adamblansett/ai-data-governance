@@ -31,6 +31,7 @@ def test_alembic_upgrade_and_downgrade(tmp_path: Path) -> None:
             "audit_events",
             "data_connectors",
             "background_jobs",
+            "dsar_handoff_deliveries",
         }.issubset(tables)
     finally:
         conn.close()
@@ -47,6 +48,7 @@ def test_alembic_upgrade_and_downgrade(tmp_path: Path) -> None:
         }
         assert "governance_proposals" not in tables_after
         assert "data_connectors" not in tables_after
+        assert "dsar_handoff_deliveries" not in tables_after
     finally:
         conn.close()
 

@@ -1,15 +1,23 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI, Response
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.v1.router import api_v1_router
 from app.connectors.crypto import DsnCipher
 from app.core.config import Settings, get_settings, validate_production_security
 from app.core.logging import RequestLoggingMiddleware, configure_logging
 from app.core.middleware import RateLimitMiddleware, SecurityHeadersMiddleware
-from app.db.session import DatabaseManager
+from app.core.telemetry import (
+    PROMETHEUS_CONTENT_TYPE,
+    TelemetryMiddleware,
+    TelemetryRegistry,
+    get_telemetry,
+)
+from app.db.session import DatabaseManager, get_db_session
+from app.governance.service import verify_audit_chain
 from app.jobs.runner import JobRunner
 from app.llm.router import LLMRouter
 from app.pii.vault import PiiVault
@@ -39,7 +47,7 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
 
     application = FastAPI(
         title=cfg.app_name,
-        version="0.1.0",
+        version="1.1.0",
         description=(
             "Open-source, self-hosted AI data governance and cleanup platform for "
             "automated PII masking, duplicate record merging, database normalization, and "
@@ -52,6 +60,7 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
     pii_vault = PiiVault(cfg)
     llm_router = LLMRouter(cfg)
     dsn_cipher = DsnCipher(cfg)
+    telemetry = TelemetryRegistry()
     job_runner = JobRunner(
         db=db,
         vault=pii_vault,
@@ -65,6 +74,7 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
     application.state.pii_vault = pii_vault
     application.state.llm_router = llm_router
     application.state.dsn_cipher = dsn_cipher
+    application.state.telemetry = telemetry
     application.state.job_runner = job_runner
 
     application.add_middleware(
@@ -75,8 +85,26 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
         allow_headers=["*"],
     )
     application.add_middleware(RateLimitMiddleware, settings=cfg)
+    application.add_middleware(TelemetryMiddleware, telemetry=telemetry)
     application.add_middleware(RequestLoggingMiddleware)
     application.add_middleware(SecurityHeadersMiddleware, settings=cfg)
+
+    @application.get("/metrics", include_in_schema=False)
+    async def prometheus_metrics(
+        metrics_registry: TelemetryRegistry = Depends(get_telemetry),
+        session: AsyncSession = Depends(get_db_session),
+    ) -> Response:
+        """Expose Prometheus text-format metrics including live audit-chain health."""
+        verification = await verify_audit_chain(session)
+        metrics_registry.set_audit_chain_health(
+            valid=verification.valid,
+            checked_count=verification.checked_count,
+        )
+        return Response(
+            content=metrics_registry.render_prometheus(),
+            media_type=PROMETHEUS_CONTENT_TYPE,
+        )
+
     application.include_router(api_v1_router, prefix=cfg.api_v1_prefix)
     return application
 

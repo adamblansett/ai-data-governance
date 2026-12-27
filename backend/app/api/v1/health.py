@@ -21,7 +21,7 @@ def _build_health_response(settings: Settings) -> HealthResponse:
         status="ok",
         service=settings.app_slug,
         app_name=settings.app_name,
-        version="0.1.0",
+        version="1.1.0",
         environment=settings.app_env,
         llm_provider=settings.llm_default_provider,
     )

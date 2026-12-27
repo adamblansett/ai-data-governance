@@ -78,7 +78,7 @@ describe('Governance interactive workspaces', () => {
           status: 'ok',
           service: 'ai-data-governance',
           app_name: 'AI Data Governance & Cleanup Agent',
-          version: '0.1.0',
+          version: '1.1.0',
           environment: 'test',
           llm_provider: 'mock',
         });
