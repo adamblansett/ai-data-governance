@@ -83,7 +83,7 @@ class RateLimitMiddleware:
             return
 
         path = str(scope.get("path", ""))
-        if path.startswith(f"{self.settings.api_v1_prefix}/health"):
+        if path.startswith(f"{self.settings.api_v1_prefix}/health") or path == "/metrics":
             await self.app(scope, receive, send)
             return
 

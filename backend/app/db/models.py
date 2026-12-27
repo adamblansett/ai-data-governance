@@ -144,3 +144,38 @@ class BackgroundJob(Base):
     )
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class DsarHandoffDelivery(Base):
+    """Persisted Phase 3 inter-agent DSAR handoff delivery for idempotency and SLA tracking."""
+
+    __tablename__ = "dsar_handoff_deliveries"
+
+    id: Mapped[str] = mapped_column(
+        String(36),
+        primary_key=True,
+        default=lambda: str(uuid.uuid4()),
+    )
+    delivery_id: Mapped[str] = mapped_column(String(128), unique=True, index=True, nullable=False)
+    correlation_id: Mapped[str] = mapped_column(String(128), index=True, nullable=False)
+    dsar_id: Mapped[str] = mapped_column(String(32), index=True, nullable=False)
+    subject_id_hash: Mapped[str] = mapped_column(String(128), nullable=False)
+    jurisdiction: Mapped[str] = mapped_column(String(16), nullable=False)
+    request_type: Mapped[str] = mapped_column(String(32), index=True, nullable=False)
+    initiator_id: Mapped[str] = mapped_column(String(120), nullable=False)
+    sla_due_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    identity_verified: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    legal_hold: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    target_datastores_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    status: Mapped[str] = mapped_column(String(32), index=True, nullable=False, default="accepted")
+    action_taken: Mapped[str] = mapped_column(String(64), nullable=False)
+    proposal_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    approver_id: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    approver_role: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    approval_ticket_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    audit_event_hash: Mapped[str] = mapped_column(String(64), nullable=False, default="")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=utc_now,
+    )

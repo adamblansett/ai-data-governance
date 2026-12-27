@@ -44,6 +44,11 @@ class Settings(BaseSettings):
     rate_limit_requests_per_minute: int = 120
     task_execution_mode: Literal["inline", "background"] = "inline"
     redis_url: str = "redis://redis:6379/0"
+    celery_broker_url: str = ""
+    celery_result_backend: str = ""
+    celery_task_always_eager: bool = True
+    handoff_signing_secret: str = "dev-workforce-handoff-secret-change-in-production"
+    handoff_replay_window_seconds: int = 300
     otel_enabled: bool = False
 
     @property
@@ -57,6 +62,14 @@ class Settings(BaseSettings):
             for provider in self.llm_fallback_providers.split(",")
             if provider.strip()
         ]
+
+    @property
+    def resolved_celery_broker_url(self) -> str:
+        return self.celery_broker_url.strip() or self.redis_url
+
+    @property
+    def resolved_celery_result_backend(self) -> str:
+        return self.celery_result_backend.strip() or self.redis_url
 
 
 @lru_cache(maxsize=1)
